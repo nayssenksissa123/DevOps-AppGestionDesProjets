@@ -38,6 +38,26 @@ pipeline {
             }
         }
 
+        // 🆕 Analyse de la qualité du code avec SonarQube
+        stage('SonarQube') {
+            steps {
+                dir('backend') {
+                    withSonarQubeEnv('SonarQube') {
+                        sh 'mvn org.sonarsource.scanner.maven:sonar-maven-plugin:sonar'
+                    }
+                }
+            }
+        }
+
+        // 🆕 Attente du résultat du Quality Gate (arrête le pipeline si échec)
+        stage('Quality Gate') {
+            steps {
+                timeout(time: 10, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true
+                }
+            }
+        }
+
         stage('Création du livrable (target)') {
             steps {
                 dir('backend') {
@@ -78,7 +98,7 @@ pipeline {
         }
         success {
             archiveArtifacts artifacts: 'backend/target/*.jar', fingerprint: true
-            echo "Build réussi : image ${IMAGE_NAME}:${IMAGE_TAG} poussée sur Docker Hub"
+            echo "Build réussi : Quality Gate passé, image ${IMAGE_NAME}:${IMAGE_TAG} poussée sur Docker Hub"
         }
         failure {
             emailext(
