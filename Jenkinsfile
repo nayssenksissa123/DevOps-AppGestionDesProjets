@@ -27,6 +27,7 @@ pipeline {
         stage('Tests unitaires') {
             steps {
                 dir('backend') {
+                    // Lance les tests et génère le rapport de couverture JaCoCo
                     sh 'mvn clean test'
                 }
             }
@@ -38,20 +39,21 @@ pipeline {
             }
         }
 
-        // 🆕 Analyse de la qualité du code avec SonarQube
         stage('SonarQube') {
             steps {
                 dir('backend') {
+                    // 'SonarQube' = nom du serveur déclaré dans Administrer Jenkins > System
+                    // Jenkins injecte automatiquement l'URL et le token (credential sonar-token)
                     withSonarQubeEnv('SonarQube') {
-                        sh 'mvn org.sonarsource.scanner.maven:sonar-maven-plugin:sonar'
+                        sh 'mvn org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.token=$SONAR_AUTH_TOKEN'
                     }
                 }
             }
         }
 
-        // 🆕 Attente du résultat du Quality Gate (arrête le pipeline si échec)
         stage('Quality Gate') {
             steps {
+                // Attend le résultat envoyé par SonarQube (webhook) et arrête le pipeline si échec
                 timeout(time: 10, unit: 'MINUTES') {
                     waitForQualityGate abortPipeline: true
                 }
@@ -61,6 +63,7 @@ pipeline {
         stage('Création du livrable (target)') {
             steps {
                 dir('backend') {
+                    // Construit le livrable seulement si le Quality Gate est passé
                     sh 'mvn package -DskipTests'
                 }
             }
